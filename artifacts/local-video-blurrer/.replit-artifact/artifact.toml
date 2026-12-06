@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Local Video Blurrer"
+description = "A private, browser-based video editor for adding adjustable blur regions or blurring an entire video, with local export."
+version = "1.0.0"
+id = "artifacts/local-video-blurrer"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18716
+
+[services.development]
+run = "pnpm --filter @workspace/local-video-blurrer run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/local-video-blurrer", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/local-video-blurrer/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18716"
+BASE_PATH = "/"
