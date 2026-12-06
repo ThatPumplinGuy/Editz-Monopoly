@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Outfit:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Outfit:wght@400;500;600;700&family=Rubik:wght@400&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -216,7 +216,7 @@ body { color:#e6eaf1; }
 .stage-card,.side-card { background:#191e2a; border:1px solid #2a3040; border-radius:12px; box-shadow:0 12px 30px #00000024; }
 .stage-head { border-color:#2a3040; }
 .stage-title,.panel-heading { color:#e5eaf1; font-family:'Outfit',sans-serif; font-size:12px; }
-.stage-meta,.subtle-count { color:#7f8b9c; font-family:'DM Mono',monospace; }
+.stage-meta,.subtle-count { color:#7f8b9c; font-family:'Rubik',sans-serif; font-weight:400; }
 .video-stage { background:#10131b; }
 .upload-icon { color:#00f58a; background:#14271f; border-color:#254d3c; }
 .empty-title { color:#edf1f7; font-family:'Outfit',sans-serif; }
