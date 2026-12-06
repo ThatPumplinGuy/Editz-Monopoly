@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Outfit:wght@400;500;600;700&family=Rubik:wght@400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -314,3 +314,5 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible { outline:2px 
   .timing-duration { grid-column:1/-1; }
   .timing-ruler { font-size:7px; }
 }
+
+#root, #root * { font-family:'Rubik',sans-serif; }

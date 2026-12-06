@@ -1,0 +1,51 @@
+name: Deploy Editz' Monopoly to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Typecheck
+        run: pnpm --filter @workspace/local-video-blurrer run typecheck
+      - name: Build site
+        run: pnpm --filter @workspace/local-video-blurrer run build
+        env:
+          PORT: '18716'
+          BASE_PATH: /Editz-Monopoly/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: artifacts/local-video-blurrer/dist/public
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
