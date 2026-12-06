@@ -1,7 +1,7 @@
 kind = "web"
 previewPath = "/"
 title = "Editz' Monopoly"
-description = "A local browser video editor for adding adjustable blur regions, timing them to a continuous range with millisecond precision, and exporting the result."
+description = "A searchable video-editing toolkit with a browser-local blur editor and Cobalt-powered YouTube video and audio downloads."
 version = "1.0.0"
 id = "artifacts/local-video-blurrer"
 router = "path"

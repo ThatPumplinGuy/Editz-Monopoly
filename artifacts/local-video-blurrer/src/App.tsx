@@ -5,7 +5,6 @@ import {
   CircleHelp,
   Film,
   FileVideo2,
-  Monitor,
   Pause,
   Play,
   Plus,
@@ -13,6 +12,9 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { ToolHome } from './components/tool-home';
+import { YouTubeDownloader } from './components/youtube-downloader';
+import { ToolHeader } from './components/tool-header';
 
 type BlurRegion = {
   id: number;
@@ -41,7 +43,7 @@ const formatTimecode = (time: number) => {
 const roundMilliseconds = (time: number) => Math.round(time * 1000) / 1000;
 const createId = () => Date.now() + Math.floor(Math.random() * 10000);
 
-function App() {
+function BlurEditor({ onHome, active }: { onHome: () => void; active: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -122,7 +124,7 @@ function App() {
   useEffect(() => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (!video || !canvas || !videoReady) return;
+    if (!active || !video || !canvas || !videoReady) return;
     const context = canvas.getContext('2d');
     if (!context) return;
     let frame = 0;
@@ -171,15 +173,20 @@ function App() {
     };
     frame = requestAnimationFrame(render);
     return () => cancelAnimationFrame(frame);
-  }, [videoReady, regions, wholeFrame, wholeFrameRange]);
+  }, [active, videoReady, regions, wholeFrame, wholeFrameRange]);
 
   useEffect(() => {
-    updateFitRect();
+    if (!active) return;
+    const frame = requestAnimationFrame(updateFitRect);
     window.addEventListener('resize', updateFitRect);
-    return () => window.removeEventListener('resize', updateFitRect);
-  }, [updateFitRect, videoReady]);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', updateFitRect);
+    };
+  }, [active, updateFitRect, videoReady]);
 
   useEffect(() => {
+    if (!active) return;
     const interval = setInterval(() => {
       const video = videoRef.current;
       if (video && Number.isFinite(video.currentTime)) {
@@ -188,9 +195,10 @@ function App() {
       }
     }, 100);
     return () => clearInterval(interval);
-  }, []);
+  }, [active]);
 
   useEffect(() => {
+    if (!active) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (event.code !== 'Space' || target?.matches('input, button, textarea, select')) return;
@@ -202,7 +210,7 @@ function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [videoReady, notify]);
+  }, [active, videoReady, notify]);
 
   useEffect(() => {
     const move = (event: globalThis.PointerEvent) => {
@@ -384,6 +392,12 @@ function App() {
     }
   };
 
+  const goHomeFromEditor = () => {
+    videoRef.current?.pause();
+    setPlaying(false);
+    onHome();
+  };
+
   const onExport = async () => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -488,18 +502,13 @@ function App() {
 
   return (
     <div className="app-shell" onDragOver={(event) => { event.preventDefault(); setDraggingFile(true); }}>
-      <header className="topbar">
-        <div className="brand-lockup">
-          <img className="brand-logo" src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
-          <div>
-            <div className="brand-title">Editz' Monopoly</div>
-            <div className="brand-sub">Local video editing</div>
-          </div>
-        </div>
-        <div className="local-pill" data-testid="status-local">
-          <Monitor size={13} /> Processed locally
-        </div>
-      </header>
+      <ToolHeader
+        onHome={goHomeFromEditor}
+        status="Processed locally"
+        brandTestId="button-editor-brand-home"
+        homeTestId="button-editor-home"
+        statusTestId="status-local"
+      />
 
       <main className="workspace">
         <div className="intro-row">
@@ -783,6 +792,34 @@ function App() {
       />
       {toast && <div className="toast-message" role="status" data-testid="status-message">{toast}</div>}
     </div>
+  );
+}
+
+type ToolPage = 'home' | 'blur' | 'youtube-downloader';
+
+function App() {
+  const [page, setPage] = useState<ToolPage>('home');
+
+  const openTool = (id: string) => {
+    if (id === 'blur' || id === 'youtube-downloader') {
+      setPage(id);
+    } else if (id === 'home') {
+      setPage('home');
+    }
+  };
+
+  return (
+    <>
+      <div hidden={page !== 'home'}>
+        <ToolHome onOpenTool={openTool} />
+      </div>
+      <div hidden={page !== 'blur'}>
+        <BlurEditor onHome={() => setPage('home')} active={page === 'blur'} />
+      </div>
+      <div hidden={page !== 'youtube-downloader'}>
+        <YouTubeDownloader onHome={() => setPage('home')} />
+      </div>
+    </>
   );
 }
 

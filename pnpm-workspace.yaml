@@ -38,6 +38,7 @@ packages:
   - artifacts/*
   - lib/*
   - lib/integrations/*
+  - services/*
   - scripts
 
 catalog:
@@ -71,6 +72,7 @@ autoInstallPeers: false
 onlyBuiltDependencies:
   - '@swc/core'
   - esbuild
+  - isolated-vm
   - msw
   - unrs-resolver
 

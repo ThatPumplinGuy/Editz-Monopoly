@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&family=Rubik:wght@400;500;600;700&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @plugin "@tailwindcss/typography";
@@ -51,6 +51,7 @@
   --app-font-sans: 'Outfit', sans-serif;
   --app-font-serif: 'Outfit', sans-serif;
   --app-font-mono: 'DM Mono', monospace;
+  --font-small-ui: 'Roboto', sans-serif;
   --radius: 0.65rem;
 }
 
@@ -84,10 +85,16 @@
 .app-shell { min-height: 100dvh; background: #f2f0e9; color: #202d38; }
 .topbar { height: 72px; display:flex; align-items:center; justify-content:space-between; padding:0 34px; border-bottom:1px solid #d9d7ce; background:rgba(248,247,241,.88); }
 .brand-lockup { display:flex; align-items:center; gap:12px; }
+.brand-home-button { padding:0; border:0; background:transparent; color:inherit; text-align:left; cursor:pointer; }
+.brand-home-button:focus-visible { outline:2px solid #00f58a; outline-offset:4px; }
+.brand-home-button:hover .brand-title { color:#00f58a; }
 .brand-logo { display:block; width:44px; height:44px; flex:none; object-fit:contain; border:0; border-radius:0; background:transparent; }
 .brand-title { font-family:'Space Grotesk',sans-serif; font-size:17px; font-weight:700; letter-spacing:-.5px; }
 .brand-sub { color:#76817f; font-size:10px; font-family:'DM Mono',monospace; letter-spacing:1.1px; text-transform:uppercase; margin-top:2px; }
 .local-pill { display:flex; align-items:center; gap:8px; color:#426b61; font:11px 'DM Mono',monospace; letter-spacing:.3px; border:1px solid #c8d9d1; border-radius:100px; padding:9px 13px; background:#eef4ed; }
+.topbar-actions { display:flex; align-items:center; gap:10px; }
+.home-nav-button { display:flex; align-items:center; gap:7px; min-height:36px; padding:0 11px; border:1px solid #d2d7d0; border-radius:6px; color:#41534f; background:#f7f7f0; font:500 11px 'Outfit',sans-serif; }
+.home-nav-button:hover { color:#137969; border-color:#9ec6b6; background:#eef4ed; }
 .workspace { max-width:1440px; margin:0 auto; padding:33px 34px 40px; }
 .intro-row { display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:24px; gap:20px; }
 .eyebrow { color:#168674; font:11px 'DM Mono',monospace; letter-spacing:1.6px; text-transform:uppercase; margin-bottom:9px; }
@@ -316,3 +323,76 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible { outline:2px 
 }
 
 #root, #root * { font-family:'Rubik',sans-serif; }
+
+/* All compact interface copy uses Roboto; larger display type stays unchanged. */
+#root :is(
+  p,
+  small,
+  label,
+  kbd,
+  button,
+  input,
+  select,
+  h3,
+  .small-text,
+  .brand-sub,
+  .tool-app-status,
+  .local-pill,
+  .eyebrow,
+  .intro-copy,
+  .stage-title,
+  .stage-meta,
+  .empty-desc,
+  .drop-note,
+  .region-tag,
+  .stage-empty-overlay,
+  .panel-heading,
+  .subtle-count,
+  .tool-button,
+  .full-frame,
+  .region-item,
+  .region-name,
+  .empty-regions,
+  .setting-label,
+  .setting-value,
+  .range-caption,
+  .hint,
+  .export-button,
+  .export-note,
+  .file-strip,
+  .bottom-note,
+  .keyboard-hint,
+  .toast-message,
+  .timing-title,
+  .timing-subtitle,
+  .timing-clock,
+  .timing-length,
+  .timing-ruler,
+  .timing-range-label,
+  .timing-empty,
+  .timing-field,
+  .timing-duration strong,
+  .timing-help,
+  .tool-local-label,
+  .tool-intro-stamp span,
+  .tool-intro-stamp i,
+  .tool-intro-index,
+  .tool-count,
+  .tool-shelf-kicker,
+  .tool-shelf-heading p,
+  .tool-card-index,
+  .tool-state,
+  .tool-home-footer,
+  .downloader-brand small,
+  .downloader-header-note,
+  .downloader-eyebrow,
+  .download-error,
+  .download-field,
+  .download-rights,
+  .download-info-number,
+  .download-info-facts,
+  .download-result,
+  .download-picker
+) {
+  font-family: var(--font-small-ui);
+}

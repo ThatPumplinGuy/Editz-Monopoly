@@ -1,0 +1,152 @@
+.tool-app-header {
+  min-height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 clamp(16px, 3vw, 30px);
+  border-bottom: 1px solid #252a36;
+  background: #10131b;
+}
+
+.tool-app-brand {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tool-app-brand:focus-visible {
+  outline: 2px solid #00f58a;
+  outline-offset: 4px;
+}
+
+.tool-app-brand-logo {
+  display: block;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  object-fit: contain;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.tool-app-brand-copy {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.tool-app-brand-copy strong {
+  overflow: hidden;
+  color: #eaf0f5;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -.3px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-app-brand-copy small {
+  color: #7e8999;
+  font-size: 8px;
+  letter-spacing: .09em;
+  line-height: 1.2;
+}
+
+.tool-app-brand:hover .tool-app-brand-copy strong {
+  color: #00f58a;
+}
+
+.tool-app-header-actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.tool-app-home {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: #25312f;
+  border: 1px solid #f1f0e9;
+  border-radius: 6px;
+  background: #f1f0e9;
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .16s, color .16s, border-color .16s;
+}
+
+.tool-app-home:hover {
+  color: #0d1b15;
+  border-color: #b9ffd7;
+  background: #b9ffd7;
+}
+
+.tool-app-status {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  color: #8fe8bc;
+  border: 1px solid #24493b;
+  border-radius: 7px;
+  background: #13241f;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.tool-app-status svg {
+  flex: none;
+}
+
+@media (max-width: 520px) {
+  .tool-app-header {
+    min-height: 58px;
+    gap: 8px;
+    padding: 0 14px;
+  }
+
+  .tool-app-brand {
+    gap: 7px;
+  }
+
+  .tool-app-brand-logo {
+    width: 34px;
+    height: 34px;
+  }
+
+  .tool-app-brand-copy strong {
+    font-size: 12px;
+  }
+
+  .tool-app-brand-copy small {
+    font-size: 7px;
+  }
+
+  .tool-app-header-actions {
+    gap: 6px;
+  }
+
+  .tool-app-home,
+  .tool-app-status {
+    min-height: 31px;
+    gap: 5px;
+    padding: 0 7px;
+    font-size: 9px;
+  }
+}

@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: cobalt
+    description: Cobalt-powered video and audio downloads
 paths:
   /healthz:
     get:
@@ -24,6 +26,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /cobalt:
+    post:
+      operationId: requestCobaltDownload
+      tags: [cobalt]
+      summary: Request a video or audio download
+      description: Requests a supported public link from the locally hosted Cobalt API.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CobaltDownloadRequest"
+      responses:
+        "200":
+          description: Cobalt download result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CobaltDownloadResult"
+        "400":
+          description: Invalid download request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CobaltDownloadResult"
+        "503":
+          description: Cobalt service is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CobaltDownloadResult"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +66,70 @@ components:
           type: string
       required:
         - status
+    CobaltDownloadRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+          minLength: 1
+        downloadMode:
+          type: string
+          enum: [auto, audio]
+        videoQuality:
+          type: string
+          enum: ["2160", "1440", "1080", "720", "480", "360", "240", "144"]
+        audioFormat:
+          type: string
+          enum: [best, mp3, ogg, wav, opus]
+        audioBitrate:
+          type: string
+          enum: ["320", "256", "128", "96", "64", "8"]
+      required:
+        - url
+        - downloadMode
+    CobaltDownloadResult:
+      type: object
+      additionalProperties: true
+      properties:
+        status:
+          type: string
+          enum: [tunnel, redirect, picker, local-processing, error]
+        url:
+          type: string
+        filename:
+          type: string
+        error:
+          type: object
+          additionalProperties: true
+          properties:
+            code:
+              type: string
+            context:
+              type: object
+              additionalProperties: true
+        picker:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+            properties:
+              url:
+                type: string
+              type:
+                type: string
+              filename:
+                type: string
+              thumb:
+                type: string
+        tunnel:
+          type: array
+          items:
+            type: string
+        output:
+          type: object
+          additionalProperties: true
+          properties:
+            filename:
+              type: string
 

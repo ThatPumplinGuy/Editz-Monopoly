@@ -1,3 +1,4 @@
 - [Browser framing idea](browser-framing-idea.md) — the user may want the browser-inspired header revisited later, but not in the current editor.
 - [Headless video export checks](video-export-testing.md) — verify audio synchronization in a normal desktop browser; headless Chromium showed timing warnings.
+- [Small UI typography](small-ui-typography.md) — use Roboto for compact text across current and future tools in this app.
 - [Video preview states](video-preview-states.md) — show an upload placeholder before selection and the decoded first frame before playback.
