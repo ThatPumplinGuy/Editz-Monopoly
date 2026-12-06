@@ -266,6 +266,14 @@ function App() {
     const videoDuration = Number.isFinite(video.duration) ? video.duration : 0;
     setDuration(videoDuration);
     setWholeFrameRange({ start: 0, end: videoDuration });
+    updateFitRect();
+  };
+
+  const onVideoFrameReady = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    currentTimeRef.current = video.currentTime;
+    setCurrentTime(video.currentTime);
     setVideoReady(true);
     updateFitRect();
   };
@@ -501,8 +509,10 @@ function App() {
                 ref={videoRef}
                 src={videoUrl || undefined}
                 muted={muted}
+                preload="auto"
                 playsInline
                 onLoadedMetadata={onVideoMetadata}
+                onLoadedData={onVideoFrameReady}
                 onEnded={() => setPlaying(false)}
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
