@@ -30,7 +30,7 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Typecheck
-        run: pnpm --filter @workspace/local-video-blurrer run typecheck
+        run: pnpm run typecheck
       - name: Build site
         run: pnpm --filter @workspace/local-video-blurrer run build
         env:
