@@ -115,7 +115,7 @@ function App() {
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
       if (wholeFrame) {
         context.save();
-        context.filter = `blur(${Math.max(1, regions[0]?.strength ?? 18)}px)`;
+        context.filter = 'blur(18px)';
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
         context.restore();
       } else {
@@ -124,12 +124,12 @@ function App() {
           const y = region.y / 100 * canvas.height;
           const w = region.w / 100 * canvas.width;
           const h = region.h / 100 * canvas.height;
-          const radius = region.radius;
           context.save();
           context.beginPath();
-          context.roundRect(x, y, w, h, Math.min(radius, w / 2, h / 2));
+          context.rect(x, y, w, h);
           context.clip();
-          context.filter = `blur(${region.strength}px)`;
+          context.filter = `blur(${region.radius}px)`;
+          context.globalAlpha = region.strength / 100;
           context.drawImage(video, 0, 0, canvas.width, canvas.height);
           context.restore();
         });
@@ -169,7 +169,7 @@ function App() {
   }, [videoReady, notify]);
 
   useEffect(() => {
-    const move = (event: PointerEvent) => {
+    const move = (event: globalThis.PointerEvent) => {
       const op = operationRef.current;
       const layer = layerRef.current;
       if (!op || !layer) return;
@@ -218,7 +218,7 @@ function App() {
   const addRegion = () => {
     if (!videoReady) return;
     const id = nextId.current++;
-    setRegions((items) => [...items, { id, x: 35, y: 32, w: 22, h: 18, strength: 16, radius: 6 }]);
+    setRegions((items) => [...items, { id, x: 35, y: 32, w: 22, h: 18, strength: 100, radius: 16 }]);
     setSelectedId(id);
     setWholeFrame(false);
   };
@@ -229,12 +229,12 @@ function App() {
     const startX = clamp((event.clientX - bounds.left) / fitRect.width * 100, 0, 100);
     const startY = clamp((event.clientY - bounds.top) / fitRect.height * 100, 0, 100);
     const id = nextId.current++;
-    setRegions((items) => [...items, { id, x: startX, y: startY, w: 0, h: 0, strength: 16, radius: 6 }]);
+    setRegions((items) => [...items, { id, x: startX, y: startY, w: 0, h: 0, strength: 100, radius: 16 }]);
     setSelectedId(id);
     operationRef.current = { kind: 'draw', id, startX, startY };
   };
 
-  const beginRegionDrag = (event: PointerEvent<HTMLDivElement>, region: BlurRegion, kind: 'move' | 'resize') => {
+  const beginRegionDrag = (event: PointerEvent<HTMLElement>, region: BlurRegion, kind: 'move' | 'resize') => {
     event.stopPropagation();
     event.preventDefault();
     setSelectedId(region.id);
@@ -350,7 +350,7 @@ function App() {
           </div>
         </div>
         <div className="privacy-pill" data-testid="status-private">
-          <LockKeyhole size={13} /><span className="privacy-dot" /> Stays on this device
+          <LockKeyhole size={13} /> Stays on this device
         </div>
       </header>
 
@@ -370,7 +370,7 @@ function App() {
           <section className="stage-card" aria-label="Video preview">
             <div className="stage-head">
               <div className="stage-title">{videoReady ? 'Preview canvas' : 'Workspace preview'}</div>
-              <div className="stage-meta"><span className="stage-live" /> {videoReady ? 'Live preview' : 'Waiting for a clip'}</div>
+              <div className="stage-meta">{videoReady ? 'Live preview' : 'Waiting for a clip'}</div>
             </div>
             <div
               className="video-stage"
@@ -421,7 +421,7 @@ function App() {
                       {selectedId === region.id && <span className="resize-handle" onPointerDown={(event) => beginRegionDrag(event, region, 'resize')} />}
                     </div>
                   ))}
-                  {wholeFrame && <div style={{ position: 'absolute', inset: 0, border: '1px solid #f4b779', background: '#e98c4c14', pointerEvents: 'none' }} />}
+                  {wholeFrame && <div style={{ position: 'absolute', inset: 0, border: '1px solid #00f58a', background: '#00f58a14', pointerEvents: 'none' }} />}
                 </div>
               )}
               {!videoReady && <span className="stage-empty-overlay">LOCAL FILES ONLY / 100% PRIVATE</span>}
@@ -509,18 +509,18 @@ function App() {
               </div>
               {selectedRegion ? (
                 <>
-                  <div className="setting-row"><label className="setting-label" htmlFor="strength-range">Blur strength</label><span className="setting-value">{selectedRegion.strength}px</span></div>
-                  <input id="strength-range" className="range-input" type="range" min="2" max="42" value={selectedRegion.strength} onChange={(event) => updateSelected('strength', Number(event.target.value))} data-testid="input-blur-strength" />
-                  <div className="range-caption"><span>Soft</span><span>Strong</span></div>
-                  <div className="setting-row"><label className="setting-label" htmlFor="radius-range">Corner radius</label><span className="setting-value">{selectedRegion.radius}px</span></div>
-                  <input id="radius-range" className="range-input" type="range" min="0" max="36" value={selectedRegion.radius} onChange={(event) => updateSelected('radius', Number(event.target.value))} data-testid="input-blur-radius" />
-                  <div className="range-caption"><span>Square</span><span>Rounded</span></div>
+                  <div className="setting-row"><label className="setting-label" htmlFor="strength-range">Blur amount</label><span className="setting-value">{selectedRegion.strength}%</span></div>
+                  <input id="strength-range" className="range-input" type="range" min="0" max="100" value={selectedRegion.strength} onChange={(event) => updateSelected('strength', Number(event.target.value))} data-testid="input-blur-strength" />
+                  <div className="range-caption"><span>Subtle</span><span>Full</span></div>
+                  <div className="setting-row"><label className="setting-label" htmlFor="radius-range">Blur radius</label><span className="setting-value">{selectedRegion.radius}px</span></div>
+                  <input id="radius-range" className="range-input" type="range" min="0" max="48" value={selectedRegion.radius} onChange={(event) => updateSelected('radius', Number(event.target.value))} data-testid="input-blur-radius" />
+                  <div className="range-caption"><span>Fine</span><span>Wide</span></div>
                 </>
               ) : (
                 <>
                   <div className="setting-row"><span className="setting-label">Blur controls</span><span className="setting-value">—</span></div>
                   <input className="range-input" type="range" min="2" max="42" value="16" disabled aria-label="Select a blur area to adjust strength" />
-                  <p className="hint">Select an area on the canvas or in the list to tune its blur and corner radius.</p>
+                  <p className="hint">Select an area on the canvas or in the list to adjust blur amount and radius.</p>
                 </>
               )}
             </section>
