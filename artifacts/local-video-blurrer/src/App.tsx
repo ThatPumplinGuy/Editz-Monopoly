@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import {
   Aperture,
   ArrowDownToLine,
   CircleHelp,
   Film,
   FileVideo2,
-  LockKeyhole,
+  Monitor,
   Pause,
   Play,
   Plus,
@@ -14,16 +14,31 @@ import {
   X,
 } from 'lucide-react';
 
-type BlurRegion = { id: number; x: number; y: number; w: number; h: number; strength: number; radius: number };
+type BlurRegion = {
+  id: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  strength: number;
+  radius: number;
+  start: number;
+  end: number;
+};
 type PointerOp = { kind: 'draw' | 'move' | 'resize'; id?: number; startX: number; startY: number; original?: BlurRegion };
+type TimeDrag = { regionId: number; wholeFrame: boolean; edge: 'start' | 'end'; left: number; width: number };
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-const formatTime = (time: number) => {
-  if (!Number.isFinite(time)) return '00:00';
-  const mins = Math.floor(time / 60).toString().padStart(2, '0');
-  const secs = Math.floor(time % 60).toString().padStart(2, '0');
-  return `${mins}:${secs}`;
+const formatTimecode = (time: number) => {
+  if (!Number.isFinite(time)) return '00:00.000';
+  const totalMilliseconds = Math.max(0, Math.round(time * 1000));
+  const totalSeconds = Math.floor(totalMilliseconds / 1000);
+  const mins = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+  const secs = (totalSeconds % 60).toString().padStart(2, '0');
+  const milliseconds = (totalMilliseconds % 1000).toString().padStart(3, '0');
+  return `${mins}:${secs}.${milliseconds}`;
 };
+const roundMilliseconds = (time: number) => Math.round(time * 1000) / 1000;
 const createId = () => Date.now() + Math.floor(Math.random() * 10000);
 
 function App() {
@@ -31,7 +46,10 @@ function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
+  const timingTrackRef = useRef<HTMLDivElement>(null);
   const operationRef = useRef<PointerOp | null>(null);
+  const timeOperationRef = useRef<TimeDrag | null>(null);
+  const currentTimeRef = useRef(0);
   const nextId = useRef(1);
   const [videoUrl, setVideoUrl] = useState('');
   const [fileName, setFileName] = useState('');
@@ -44,6 +62,7 @@ function App() {
   const [regions, setRegions] = useState<BlurRegion[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [wholeFrame, setWholeFrame] = useState(false);
+  const [wholeFrameRange, setWholeFrameRange] = useState({ start: 0, end: 0 });
   const [isExporting, setIsExporting] = useState(false);
   const [exportProgress, setExportProgress] = useState(0);
   const [toast, setToast] = useState('');
@@ -83,6 +102,7 @@ function App() {
     setVideoReady(false);
     setDuration(0);
     setCurrentTime(0);
+    currentTimeRef.current = 0;
     setPlaying(false);
     setRegions([]);
     setSelectedId(null);
@@ -113,13 +133,14 @@ function App() {
       }
       context.clearRect(0, 0, canvas.width, canvas.height);
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
-      if (wholeFrame) {
+      if (wholeFrame && currentTimeRef.current >= wholeFrameRange.start && currentTimeRef.current <= wholeFrameRange.end) {
         context.save();
         context.filter = 'blur(18px)';
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
         context.restore();
-      } else {
+      } else if (!wholeFrame) {
         regions.forEach((region) => {
+          if (currentTimeRef.current < region.start || currentTimeRef.current > region.end) return;
           const x = region.x / 100 * canvas.width;
           const y = region.y / 100 * canvas.height;
           const w = region.w / 100 * canvas.width;
@@ -138,7 +159,7 @@ function App() {
     };
     frame = requestAnimationFrame(render);
     return () => cancelAnimationFrame(frame);
-  }, [videoReady, regions, wholeFrame]);
+  }, [videoReady, regions, wholeFrame, wholeFrameRange]);
 
   useEffect(() => {
     updateFitRect();
@@ -149,7 +170,10 @@ function App() {
   useEffect(() => {
     const interval = setInterval(() => {
       const video = videoRef.current;
-      if (video && Number.isFinite(video.currentTime)) setCurrentTime(video.currentTime);
+      if (video && Number.isFinite(video.currentTime)) {
+        currentTimeRef.current = video.currentTime;
+        setCurrentTime(video.currentTime);
+      }
     }, 100);
     return () => clearInterval(interval);
   }, []);
@@ -207,10 +231,41 @@ function App() {
     };
   }, [fitRect]);
 
+  useEffect(() => {
+    const move = (event: globalThis.PointerEvent) => {
+      const operation = timeOperationRef.current;
+      if (!operation || !duration) return;
+      const position = clamp((event.clientX - operation.left) / operation.width, 0, 1);
+      const nextTime = Math.min(duration, roundMilliseconds(position * duration));
+      if (operation.wholeFrame) {
+        setWholeFrameRange((range) => operation.edge === 'start'
+          ? { ...range, start: Math.min(nextTime, Math.max(0, range.end - 0.001)) }
+          : { ...range, end: Math.max(nextTime, Math.min(duration, range.start + 0.001)) });
+      } else {
+        setRegions((current) => current.map((region) => {
+          if (region.id !== operation.regionId) return region;
+          if (operation.edge === 'start') {
+            return { ...region, start: Math.min(nextTime, Math.max(0, region.end - 0.001)) };
+          }
+          return { ...region, end: Math.max(nextTime, Math.min(duration, region.start + 0.001)) };
+        }));
+      }
+    };
+    const up = () => { timeOperationRef.current = null; };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+  }, [duration]);
+
   const onVideoMetadata = () => {
     const video = videoRef.current;
     if (!video) return;
-    setDuration(video.duration || 0);
+    const videoDuration = Number.isFinite(video.duration) ? video.duration : 0;
+    setDuration(videoDuration);
+    setWholeFrameRange({ start: 0, end: videoDuration });
     setVideoReady(true);
     updateFitRect();
   };
@@ -218,7 +273,10 @@ function App() {
   const addRegion = () => {
     if (!videoReady) return;
     const id = nextId.current++;
-    setRegions((items) => [...items, { id, x: 35, y: 32, w: 22, h: 18, strength: 100, radius: 16 }]);
+    setRegions((items) => [...items, {
+      id, x: 35, y: 32, w: 22, h: 18, strength: 100, radius: 16,
+      start: Math.min(roundMilliseconds(currentTimeRef.current), Math.max(0, duration - 0.001)), end: duration,
+    }]);
     setSelectedId(id);
     setWholeFrame(false);
   };
@@ -229,7 +287,10 @@ function App() {
     const startX = clamp((event.clientX - bounds.left) / fitRect.width * 100, 0, 100);
     const startY = clamp((event.clientY - bounds.top) / fitRect.height * 100, 0, 100);
     const id = nextId.current++;
-    setRegions((items) => [...items, { id, x: startX, y: startY, w: 0, h: 0, strength: 100, radius: 16 }]);
+    setRegions((items) => [...items, {
+      id, x: startX, y: startY, w: 0, h: 0, strength: 100, radius: 16,
+      start: Math.min(roundMilliseconds(currentTimeRef.current), Math.max(0, duration - 0.001)), end: duration,
+    }]);
     setSelectedId(id);
     operationRef.current = { kind: 'draw', id, startX, startY };
   };
@@ -244,6 +305,43 @@ function App() {
   const updateSelected = (key: 'strength' | 'radius', value: number) => {
     if (!selectedRegion) return;
     setRegions((items) => items.map((region) => region.id === selectedRegion.id ? { ...region, [key]: value } : region));
+  };
+
+  const beginTimeDrag = (event: PointerEvent<HTMLSpanElement>, edge: 'start' | 'end') => {
+    event.preventDefault();
+    event.stopPropagation();
+    if ((!selectedRegion && !wholeFrame) || !timingTrackRef.current || !duration) return;
+    const bounds = timingTrackRef.current.getBoundingClientRect();
+    timeOperationRef.current = { regionId: selectedRegion?.id ?? -1, wholeFrame, edge, left: bounds.left, width: bounds.width };
+  };
+
+  const seekFromTimingTrack = (event: PointerEvent<HTMLDivElement>) => {
+    if (!duration || !timingTrackRef.current || !videoRef.current) return;
+    const bounds = timingTrackRef.current.getBoundingClientRect();
+    const position = clamp((event.clientX - bounds.left) / bounds.width, 0, 1);
+    const nextTime = Math.min(duration, roundMilliseconds(position * duration));
+    videoRef.current.currentTime = nextTime;
+    currentTimeRef.current = nextTime;
+    setCurrentTime(nextTime);
+  };
+
+  const updateRegionTime = (edge: 'start' | 'end', value: string) => {
+    const parsed = Number(value);
+    const nextTime = Math.min(duration, roundMilliseconds(clamp(Number.isFinite(parsed) ? parsed : 0, 0, duration)));
+    if (wholeFrame) {
+      setWholeFrameRange((range) => edge === 'start'
+        ? { ...range, start: Math.min(nextTime, Math.max(0, range.end - 0.001)) }
+        : { ...range, end: Math.max(nextTime, Math.min(duration, range.start + 0.001)) });
+      return;
+    }
+    if (!selectedRegion) return;
+    setRegions((current) => current.map((region) => {
+      if (region.id !== selectedRegion.id) return region;
+      if (edge === 'start') {
+        return { ...region, start: Math.min(nextTime, Math.max(0, region.end - 0.001)) };
+      }
+      return { ...region, end: Math.max(nextTime, Math.min(duration, region.start + 0.001)) };
+    }));
   };
 
   const togglePlayback = async () => {
@@ -336,7 +434,12 @@ function App() {
     }
   };
 
-  const progress = duration ? currentTime / duration * 100 : 0;
+  const selectedTiming = wholeFrame ? wholeFrameRange : selectedRegion;
+  const timingLeft = duration && selectedTiming ? selectedTiming.start / duration * 100 : 0;
+  const timingWidth = duration && selectedTiming
+    ? Math.min(Math.max((selectedTiming.end - selectedTiming.start) / duration * 100, 0.25), Math.max(0, 100 - timingLeft))
+    : 0;
+  const timingPlayhead = duration ? currentTime / duration * 100 : 0;
   const canExport = videoReady && !isExporting;
 
   return (
@@ -345,12 +448,12 @@ function App() {
         <div className="brand-lockup">
           <div className="brand-mark"><Aperture size={19} strokeWidth={2.2} /></div>
           <div>
-            <div className="brand-title">Local Video Blurrer</div>
-            <div className="brand-sub">A private editing desk</div>
+            <div className="brand-title">Editz' Monopoly</div>
+            <div className="brand-sub">Local video editing</div>
           </div>
         </div>
-        <div className="privacy-pill" data-testid="status-private">
-          <LockKeyhole size={13} /> Stays on this device
+        <div className="local-pill" data-testid="status-local">
+          <Monitor size={13} /> Processed locally
         </div>
       </header>
 
@@ -359,7 +462,7 @@ function App() {
           <div>
             <div className="eyebrow">LOCAL EDITOR / 01</div>
             <h1 className="page-title">Blur what matters.<br />Keep the rest.</h1>
-            <p className="intro-copy">Precise cover-ups, processed entirely in your browser.</p>
+            <p className="intro-copy">Precise blur controls, processed locally in your browser.</p>
           </div>
           <button className="new-video" onClick={() => fileInputRef.current?.click()} data-testid="button-choose-video">
             <Plus size={15} /> {videoReady ? 'Choose another video' : 'Choose a video'}
@@ -395,8 +498,8 @@ function App() {
                 <div className="empty-stage" style={{ outline: draggingFile ? '2px dashed #63c5ad' : undefined, outlineOffset: '-16px' }}>
                   <div className="empty-content">
                     <div className="upload-icon"><FileVideo2 size={28} strokeWidth={1.4} /></div>
-                    <h2 className="empty-title">{draggingFile ? 'Drop your clip here' : 'Your clip stays yours.'}</h2>
-                    <p className="empty-desc">{draggingFile ? 'Release to load it into this private workspace.' : 'Choose a video from your device. Nothing is uploaded, synced, or sent anywhere.'}</p>
+                    <h2 className="empty-title">{draggingFile ? 'Drop your clip here' : 'Start with a local video.'}</h2>
+                    <p className="empty-desc">{draggingFile ? 'Release to load it into the editor.' : 'Choose a video from your device to process it locally in your browser.'}</p>
                     <button className="select-video" onClick={() => fileInputRef.current?.click()} data-testid="button-select-video">Select local video</button>
                     <div className="drop-note">MP4 · MOV · WEBM · Drag a file here</div>
                   </div>
@@ -412,7 +515,7 @@ function App() {
                   {!wholeFrame && regions.map((region, index) => (
                     <div
                       key={region.id}
-                      className={`region-box${selectedId === region.id ? ' selected' : ''}`}
+                      className={`region-box${selectedId === region.id ? ' selected' : ''}${currentTime < region.start || currentTime > region.end ? ' inactive' : ''}`}
                       style={{ left: `${region.x}%`, top: `${region.y}%`, width: `${region.w}%`, height: `${region.h}%` }}
                       onPointerDown={(event) => beginRegionDrag(event, region, 'move')}
                       data-testid={`region-box-${region.id}`}
@@ -424,7 +527,7 @@ function App() {
                   {wholeFrame && <div style={{ position: 'absolute', inset: 0, border: '1px solid #00f58a', background: '#00f58a14', pointerEvents: 'none' }} />}
                 </div>
               )}
-              {!videoReady && <span className="stage-empty-overlay">LOCAL FILES ONLY / 100% PRIVATE</span>}
+              {!videoReady && <span className="stage-empty-overlay">LOCAL FILE / BROWSER PROCESSING</span>}
             </div>
             {videoReady && (
               <div className="file-strip">
@@ -434,30 +537,113 @@ function App() {
                 <span className="file-strip-info">{videoRef.current?.videoWidth || '—'} × {videoRef.current?.videoHeight || '—'}</span>
               </div>
             )}
-            <div className="player-controls">
-              <button className="icon-button play-button" onClick={togglePlayback} disabled={!videoReady} aria-label={playing ? 'Pause video' : 'Play video'} data-testid="button-play">
-                {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
-              </button>
-              <span className="timecode" data-testid="text-current-time">{formatTime(currentTime)}</span>
-              <div className="seek-wrap">
-                <input
-                  className="seek-input"
-                  type="range"
-                  min="0"
-                  max={duration || 100}
-                  step="0.05"
-                  value={Math.min(currentTime, duration || 100)}
-                  style={{ '--progress': `${progress}%` } as CSSProperties}
-                  onChange={(event) => { if (videoRef.current) videoRef.current.currentTime = Number(event.target.value); }}
-                  aria-label="Seek video"
-                  disabled={!videoReady}
-                  data-testid="input-video-seek"
-                />
-              </div>
-              <span className="timecode">{formatTime(duration)}</span>
-              <button className="icon-button volume-button" onClick={() => setMuted((value) => !value)} disabled={!videoReady} aria-label={muted ? 'Unmute preview' : 'Mute preview'} data-testid="button-mute">
-                {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
-              </button>
+            <div className="timing-editor" data-testid="blur-timing-editor">
+                <div className="timing-heading">
+                  <div className="timing-heading-main">
+                    <button className="icon-button play-button timing-play" onClick={togglePlayback} disabled={!videoReady} aria-label={playing ? 'Pause video' : 'Play video'} data-testid="button-play">
+                      {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+                    </button>
+                    <div className="timing-heading-copy">
+                      <div className="timing-title">Timeline</div>
+                      <div className="timing-subtitle">{videoReady ? 'Click to seek · adjust blur length' : 'Choose a video to set blur timing'}</div>
+                    </div>
+                    <span className="timing-clock" data-testid="text-current-time">
+                      {formatTimecode(currentTime)} / {formatTimecode(duration)}
+                    </span>
+                  </div>
+                  <div className="timing-heading-actions">
+                    {selectedTiming && (
+                      <span className="timing-length">
+                        {wholeFrame ? 'Whole frame · ' : ''}{(selectedTiming.end - selectedTiming.start).toFixed(3)} s
+                      </span>
+                    )}
+                    <button className="icon-button volume-button" onClick={() => setMuted((value) => !value)} disabled={!videoReady} aria-label={muted ? 'Unmute preview' : 'Mute preview'} data-testid="button-mute">
+                      {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+                    </button>
+                  </div>
+                </div>
+                {videoReady && (
+                  <div className="timing-ruler" aria-hidden="true">
+                    {[0, 1, 2, 3, 4].map((mark) => (
+                      <span key={mark} style={{ left: `${mark * 25}%` }}>{formatTimecode(duration * mark / 4)}</span>
+                    ))}
+                  </div>
+                )}
+                <div
+                  ref={timingTrackRef}
+                  className={`timing-track${selectedTiming ? '' : ' empty'}${videoReady ? '' : ' disabled'}`}
+                  onPointerDown={seekFromTimingTrack}
+                  aria-label="Blur duration timeline. Click to seek."
+                  data-testid="blur-timing-track"
+                >
+                  <span className="timing-playhead" style={{ left: `${timingPlayhead}%` }} aria-hidden="true" />
+                  {selectedTiming ? (
+                    <div
+                      className="timing-range"
+                      style={{ left: `${timingLeft}%`, width: `${timingWidth}%` }}
+                    >
+                      <span
+                        className="timing-handle start"
+                        onPointerDown={(event) => beginTimeDrag(event, 'start')}
+                        aria-hidden="true"
+                      />
+                      <span className="timing-range-label">{(selectedTiming.end - selectedTiming.start).toFixed(3)}s</span>
+                      <span
+                        className="timing-handle end"
+                        onPointerDown={(event) => beginTimeDrag(event, 'end')}
+                        aria-hidden="true"
+                      />
+                    </div>
+                  ) : (
+                    <span className="timing-empty">
+                      {videoReady ? 'Select a blur area or full-frame blur to set its duration' : 'Load a clip to show its timeline'}
+                    </span>
+                  )}
+                </div>
+                {selectedTiming ? (
+                  <div className="timing-fields">
+                    <label className="timing-field">
+                      <span>Starts at</span>
+                      <span className="time-input-wrap">
+                        <input
+                          type="number"
+                          min="0"
+                          max={duration}
+                          step="0.001"
+                          value={selectedTiming.start.toFixed(3)}
+                          onChange={(event) => updateRegionTime('start', event.target.value)}
+                          aria-label="Blur start time in seconds"
+                          data-testid="input-blur-start"
+                        />
+                        <span>s</span>
+                      </span>
+                    </label>
+                    <label className="timing-field">
+                      <span>Ends at</span>
+                      <span className="time-input-wrap">
+                        <input
+                          type="number"
+                          min="0"
+                          max={duration}
+                          step="0.001"
+                          value={selectedTiming.end.toFixed(3)}
+                          onChange={(event) => updateRegionTime('end', event.target.value)}
+                          aria-label="Blur end time in seconds"
+                          data-testid="input-blur-end"
+                        />
+                        <span>s</span>
+                      </span>
+                    </label>
+                    <div className="timing-field timing-duration">
+                      <span>Blur length</span>
+                      <strong>{(selectedTiming.end - selectedTiming.start).toFixed(3)} s</strong>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="timing-help">
+                    {videoReady ? 'Add or select a blur area, or turn on full-frame blur, to choose its run time.' : 'Blur timing uses seconds with millisecond precision.'}
+                  </p>
+                )}
             </div>
           </section>
 
@@ -484,7 +670,7 @@ function App() {
 
             <section className="panel-section">
               <div className="panel-heading-row">
-                <h2 className="panel-heading">On this frame</h2>
+                <h2 className="panel-heading">Blur regions</h2>
                 <span className="subtle-count">{regions.length} {regions.length === 1 ? 'AREA' : 'AREAS'}</span>
               </div>
               {regions.length === 0 ? (
@@ -531,13 +717,13 @@ function App() {
                 {isExporting ? <><Aperture size={15} className="animate-spin" /> Rendering {Math.round(exportProgress)}%</> : <><ArrowDownToLine size={15} /> Export blurred video</>}
               </button>
               {isExporting && <div className="export-progress"><span style={{ width: `${exportProgress}%` }} /></div>}
-              <p className="export-note"><CircleHelp size={12} /> Exports as WebM in supported browsers. Audio is included when browser capture allows it.</p>
+              <p className="export-note"><CircleHelp size={12} /> Export renders locally as WebM in supported browsers. Audio is included when browser capture allows it.</p>
             </section>
           </aside>
         </div>
 
         <div className="bottom-note">
-          <span><strong>Private by design.</strong> Your original video never leaves this browser tab.</span>
+          <span><strong>Processed locally.</strong> Your original video is edited in this browser.</span>
           <span className="keyboard-hint"><kbd>Space</kbd> play / pause <span style={{ margin: '0 5px' }}>·</span> Drag canvas to draw a region</span>
         </div>
       </main>

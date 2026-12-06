@@ -1,0 +1,1 @@
+- [Browser framing idea](browser-framing-idea.md) — the user may want the browser-inspired header revisited later, but not in the current editor.
