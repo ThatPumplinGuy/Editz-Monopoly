@@ -1,7 +1,16 @@
 import { Readable } from "node:stream";
-import { Router, type IRouter } from "express";
-import { RequestCobaltDownloadBody, type CobaltDownloadResult } from "@workspace/api-zod";
+import { Router, type IRouter, type Response } from "express";
+import {
+  RequestCobaltDownloadBody,
+  type CobaltDownloadRequest,
+  type CobaltDownloadResult,
+} from "@workspace/api-zod";
 import { logger } from "../lib/logger";
+import {
+  getYtDlpDownload,
+  prepareYtDlpDownload,
+  YtDlpDownloadError,
+} from "../lib/ytdlp-download";
 
 const router: IRouter = Router();
 const cobaltPort = Number(process.env["COBALT_API_PORT"] ?? "9010");
@@ -33,6 +42,29 @@ function mapTunnelUrl(value: string): string {
   }
 }
 
+async function runYtDlpFallback(
+  request: CobaltDownloadRequest,
+  res: Response,
+  signal: AbortSignal,
+) {
+  try {
+    const download = await prepareYtDlpDownload(request, signal);
+    const result: CobaltDownloadResult = {
+      status: "tunnel",
+      url: `/api/cobalt/ytdlp/${download.id}`,
+      filename: download.filename,
+    };
+    return res.status(200).json(result);
+  } catch (err) {
+    if (signal.aborted) return;
+    if (err instanceof YtDlpDownloadError) {
+      return res.status(200).json(errorResult(err.code));
+    }
+    logger.warn({ err }, "yt-dlp fallback could not prepare a download");
+    return res.status(200).json(errorResult("yt_dlp.unavailable"));
+  }
+}
+
 router.post("/cobalt", async (req, res) => {
   const parsed = RequestCobaltDownloadBody.safeParse(req.body);
   if (!parsed.success) {
@@ -41,6 +73,11 @@ router.post("/cobalt", async (req, res) => {
   if (!isYouTubeUrl(parsed.data.url)) {
     return res.status(400).json(errorResult("error.api.link.invalid"));
   }
+
+  const abortController = new AbortController();
+  res.on("close", () => {
+    if (!res.writableEnded) abortController.abort();
+  });
 
   try {
     const upstream = await fetch(`${cobaltBaseUrl}/`, {
@@ -59,7 +96,10 @@ router.post("/cobalt", async (req, res) => {
         filenameStyle: "basic",
         localProcessing: "disabled",
       }),
-      signal: AbortSignal.timeout(120_000),
+      signal: AbortSignal.any([
+        abortController.signal,
+        AbortSignal.timeout(120_000),
+      ]),
     });
 
     const result = (await upstream.json()) as CobaltDownloadResult;
@@ -67,19 +107,47 @@ router.post("/cobalt", async (req, res) => {
     if (result.tunnel) result.tunnel = result.tunnel.map(mapTunnelUrl);
 
     if (
-      (result.status === "tunnel" || result.status === "redirect") &&
-      !process.env["YOUTUBE_SESSION_SERVER"]
+      result.status === "error" ||
+      result.status === "local-processing" ||
+      ((result.status === "tunnel" || result.status === "redirect") &&
+        !process.env["YOUTUBE_SESSION_SERVER"])
     ) {
-      return res.status(200).json(errorResult("cobalt.youtube.session_required"));
+      return runYtDlpFallback(parsed.data, res, abortController.signal);
     }
 
     // Cobalt reports link-specific failures in its JSON body; keep those
     // application results readable instead of turning them into fetch errors.
     return res.status(200).json(result);
   } catch (err) {
+    if (abortController.signal.aborted) return;
     logger.warn({ err }, "Cobalt download request failed");
-    return res.status(503).json(errorResult("cobalt.unavailable"));
+    return runYtDlpFallback(parsed.data, res, abortController.signal);
   }
+});
+
+router.get("/cobalt/ytdlp/:id", (req, res) => {
+  const id = req.params["id"];
+  if (!id || !/^[0-9a-f-]{36}$/i.test(id)) {
+    res.status(404).end();
+    return;
+  }
+
+  const download = getYtDlpDownload(id);
+  if (!download) {
+    res.status(404).end();
+    return;
+  }
+
+  res.download(download.filePath, download.filename, (err) => {
+    if (!err) return;
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      logger.info({ downloadId: id }, "Temporary yt-dlp file expired before download");
+      res.status(404).end();
+      return;
+    }
+    logger.warn({ err, downloadId: id }, "yt-dlp file could not be sent");
+    if (!res.headersSent) res.status(500).end();
+  });
 });
 
 router.get("/cobalt/tunnel", async (req, res) => {

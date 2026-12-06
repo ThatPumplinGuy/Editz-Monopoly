@@ -87,8 +87,8 @@ const tools: Tool[] = [
     id: "youtube-downloader",
     name: "4K YouTube Video Downloader",
     category: "Download",
-    description: "Cobalt can identify YouTube videos, but streaming downloads need a session helper.",
-    state: "setup-required",
+    description: "Download YouTube video or audio, up to the quality available from the source.",
+    state: "ready",
   },
   {
     id: "extract-audio",

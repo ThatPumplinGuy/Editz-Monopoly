@@ -60,7 +60,22 @@ function isYouTubeUrl(value: string): boolean {
 function resultMessage(result: CobaltDownloadResult): string {
   const code = result.error?.code ?? "";
   if (code.includes("session_required")) {
-    return "Cobalt can find the video, but its YouTube session helper is not configured. Downloads are unavailable until that service is enabled.";
+    return "Cobalt could not stream this video, and the backup downloader is not available.";
+  }
+  if (code.includes("yt_dlp.busy")) {
+    return "The download service is busy. Wait a moment and try again.";
+  }
+  if (code.includes("yt_dlp.file_too_large")) {
+    return "This file exceeds the server’s temporary download limit.";
+  }
+  if (code.includes("yt_dlp.timeout")) {
+    return "The download took too long. Try a lower quality or a shorter video.";
+  }
+  if (code.includes("yt_dlp.unavailable")) {
+    return "The backup downloader is unavailable right now.";
+  }
+  if (code.includes("yt_dlp.download_failed") || code.includes("yt_dlp.empty_file")) {
+    return "Neither downloader could prepare this video. It may be restricted or unavailable.";
   }
   if (code.includes("link.invalid") || code.includes("link.missing")) {
     return "That link could not be recognized. Paste a public YouTube video URL and try again.";
@@ -71,7 +86,7 @@ function resultMessage(result: CobaltDownloadResult): string {
   if (code.includes("unavailable") || code.includes("restricted") || code.includes("drm")) {
     return "This video may be unavailable or restricted. Try a public video you can download.";
   }
-  return "Cobalt could not fetch this video. Check the link and try again.";
+  return "The download service could not prepare this video. Check the link or choose a lower quality.";
 }
 
 function getDownloadLink(result: CobaltDownloadResult): string | null {
@@ -123,7 +138,7 @@ export function YouTubeDownloader({ onHome }: YouTubeDownloaderProps) {
     <main className="downloader-page" data-testid="youtube-downloader">
       <ToolHeader
         onHome={onHome}
-        status="Cobalt-powered"
+        status="Cobalt + yt-dlp"
         brandTestId="button-downloader-brand-home"
         homeTestId="button-downloader-home"
         statusTestId="status-cobalt-powered"
@@ -186,7 +201,7 @@ export function YouTubeDownloader({ onHome }: YouTubeDownloaderProps) {
                 >
                   {qualityOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
-                <small>Cobalt selects the best source quality at or below your selection. This server needs a YouTube session helper before it can stream downloads.</small>
+                <small>Choose a maximum; the source must offer that quality. Temporary server staging is limited to 2 GB and clears after 30 minutes.</small>
               </label>
             ) : (
               <div className="audio-options">
@@ -217,7 +232,7 @@ export function YouTubeDownloader({ onHome }: YouTubeDownloaderProps) {
 
             <button type="submit" className="download-submit" disabled={downloadRequest.isPending} data-testid="button-fetch-youtube">
               {downloadRequest.isPending
-                ? <><LoaderCircle size={16} className="download-spinner" aria-hidden="true" /> Fetching from Cobalt…</>
+                ? <><LoaderCircle size={16} className="download-spinner" aria-hidden="true" /> Preparing download…</>
                 : <><ArrowDownToLine size={16} aria-hidden="true" /> Fetch download</>}
             </button>
             <p className="download-rights">
@@ -231,10 +246,10 @@ export function YouTubeDownloader({ onHome }: YouTubeDownloaderProps) {
               <span className="download-info-icon"><Music2 size={18} aria-hidden="true" /></span>
             </div>
             <h2>Ready for your next edit.</h2>
-            <p>Cobalt can identify the video, but downloads need a configured YouTube session helper before media can stream. The blur editor continues to process local video in your browser.</p>
+            <p>Cobalt is tried first. If its stream is unavailable, yt-dlp prepares the file on the API server, then your browser downloads it. Staged files are limited to 2 GB and clear after 30 minutes. The blur editor still processes clips locally.</p>
             <div className="download-info-rule" />
             <div className="download-info-facts">
-              <div><span>DOWNLOADS</span><strong>Session setup needed</strong></div>
+              <div><span>DOWNLOADS</span><strong>Cobalt + yt-dlp</strong></div>
               <div><span>AUDIO</span><strong>5 formats</strong></div>
               <div><span>QUALITY</span><strong>144p–2160p request</strong></div>
             </div>

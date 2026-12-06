@@ -1,0 +1,14 @@
+[project]
+name = "editz-monopoly-tools"
+version = "0.1.0"
+description = "Python dependencies for Editz' Monopoly media downloads."
+requires-python = ">=3.13"
+dependencies = [
+    "nodriver==0.32",
+    "websockets==13.1",
+    "yt-dlp==2026.12.6",
+    "yt-dlp-ejs==0.9.0",
+]
+
+[tool.uv]
+package = false
