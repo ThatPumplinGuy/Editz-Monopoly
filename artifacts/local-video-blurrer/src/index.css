@@ -84,7 +84,7 @@
 .app-shell { min-height: 100dvh; background: #f2f0e9; color: #202d38; }
 .topbar { height: 72px; display:flex; align-items:center; justify-content:space-between; padding:0 34px; border-bottom:1px solid #d9d7ce; background:rgba(248,247,241,.88); }
 .brand-lockup { display:flex; align-items:center; gap:12px; }
-.brand-mark { width:34px; height:34px; border-radius:9px; background:#167d6e; color:#f7f3e9; display:grid; place-items:center; }
+.brand-logo { display:block; width:44px; height:44px; flex:none; object-fit:contain; border:0; border-radius:0; background:transparent; }
 .brand-title { font-family:'Space Grotesk',sans-serif; font-size:17px; font-weight:700; letter-spacing:-.5px; }
 .brand-sub { color:#76817f; font-size:10px; font-family:'DM Mono',monospace; letter-spacing:1.1px; text-transform:uppercase; margin-top:2px; }
 .local-pill { display:flex; align-items:center; gap:8px; color:#426b61; font:11px 'DM Mono',monospace; letter-spacing:.3px; border:1px solid #c8d9d1; border-radius:100px; padding:9px 13px; background:#eef4ed; }
@@ -204,7 +204,6 @@ html, body, #root { min-height:100%; background:#0B0E15; }
 body { color:#e6eaf1; }
 .app-shell { min-height:100dvh; background:#0B0E15; color:#e6eaf1; font-family:'Outfit',sans-serif; }
 .topbar { height:66px; background:#10131b; border-bottom:1px solid #252a36; padding:0 30px; }
-.brand-mark { background:#00f58a; color:#09130f; border-radius:10px; box-shadow:0 0 22px #00f58a20; }
 .brand-title { color:#eaf0f5; font-family:'Outfit',sans-serif; font-size:16px; letter-spacing:-.35px; }
 .brand-sub { color:#7e8999; font:9px 'DM Mono',monospace; letter-spacing:1px; }
 .local-pill { background:#13241f; color:#8fe8bc; border:1px solid #24493b; font-size:10px; border-radius:7px; padding:8px 11px; }

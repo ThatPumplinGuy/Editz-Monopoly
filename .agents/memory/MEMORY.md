@@ -1,1 +1,2 @@
 - [Browser framing idea](browser-framing-idea.md) — the user may want the browser-inspired header revisited later, but not in the current editor.
+- [Headless video export checks](video-export-testing.md) — verify audio synchronization in a normal desktop browser; headless Chromium showed timing warnings.

@@ -377,10 +377,22 @@ function App() {
     const chunks: BlobPart[] = [];
     try {
       video.pause();
-      video.currentTime = 0;
       await new Promise<void>((resolve) => {
-        if (video.readyState >= 2) resolve();
-        else video.addEventListener('seeked', () => resolve(), { once: true });
+        const finishWhenReady = () => {
+          if (video.currentTime > 0.001 || video.seeking || video.readyState < 2) return;
+          cleanup();
+          resolve();
+        };
+        const cleanup = () => {
+          video.removeEventListener('seeked', finishWhenReady);
+          video.removeEventListener('loadeddata', finishWhenReady);
+          video.removeEventListener('canplay', finishWhenReady);
+        };
+        video.addEventListener('seeked', finishWhenReady);
+        video.addEventListener('loadeddata', finishWhenReady);
+        video.addEventListener('canplay', finishWhenReady);
+        if (video.currentTime > 0.001 || video.seeking) video.currentTime = 0;
+        finishWhenReady();
       });
       const canvasStream = canvas.captureStream(30);
       const capture = (video as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream });
@@ -446,7 +458,7 @@ function App() {
     <div className="app-shell" onDragOver={(event) => { event.preventDefault(); setDraggingFile(true); }}>
       <header className="topbar">
         <div className="brand-lockup">
-          <div className="brand-mark"><Aperture size={19} strokeWidth={2.2} /></div>
+          <img className="brand-logo" src="/logo.png" alt="" />
           <div>
             <div className="brand-title">Editz' Monopoly</div>
             <div className="brand-sub">Local video editing</div>
@@ -657,7 +669,7 @@ function App() {
                 <Plus size={14} /> Add blur area
               </button>
               <div className="full-frame">
-                <span>Blur entire frame</span>
+                <span>Blur entire video</span>
                 <button
                   className={`switch${wholeFrame ? ' on' : ''}`}
                   onClick={() => { if (!videoReady) return; setWholeFrame((value) => !value); }}
