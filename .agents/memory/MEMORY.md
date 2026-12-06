@@ -2,3 +2,4 @@
 - [Headless video export checks](video-export-testing.md) — verify audio synchronization in a normal desktop browser; headless Chromium showed timing warnings.
 - [Small UI typography](small-ui-typography.md) — use Roboto for compact text across current and future tools in this app.
 - [Video preview states](video-preview-states.md) — show an upload placeholder before selection and the decoded first frame before playback.
+- [App terminology](app-terminology.md) — the user calls each video tool or tile an “App”.

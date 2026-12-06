@@ -62,9 +62,6 @@ function resultMessage(result: CobaltDownloadResult): string {
   if (code.includes("session_required")) {
     return "Cobalt can find the video, but its YouTube session helper is not configured. Downloads are unavailable until that service is enabled.";
   }
-  if (code.includes("no_session_tokens")) {
-    return "Cobalt's session helper is starting. Wait a moment and try again.";
-  }
   if (code.includes("link.invalid") || code.includes("link.missing")) {
     return "That link could not be recognized. Paste a public YouTube video URL and try again.";
   }
@@ -189,7 +186,7 @@ export function YouTubeDownloader({ onHome }: YouTubeDownloaderProps) {
                 >
                   {qualityOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
-                <small>Cobalt uses the best available source resolution at or below your selection. Actual quality depends on the video.</small>
+                <small>Cobalt selects the best source quality at or below your selection. This server needs a YouTube session helper before it can stream downloads.</small>
               </label>
             ) : (
               <div className="audio-options">
@@ -234,10 +231,10 @@ export function YouTubeDownloader({ onHome }: YouTubeDownloaderProps) {
               <span className="download-info-icon"><Music2 size={18} aria-hidden="true" /></span>
             </div>
             <h2>Ready for your next edit.</h2>
-            <p>Cobalt prepares supported downloads through the API service. The blur editor continues to process local video in your browser.</p>
+            <p>Cobalt can identify the video, but downloads need a configured YouTube session helper before media can stream. The blur editor continues to process local video in your browser.</p>
             <div className="download-info-rule" />
             <div className="download-info-facts">
-              <div><span>DOWNLOADS</span><strong>Video + audio</strong></div>
+              <div><span>DOWNLOADS</span><strong>Session setup needed</strong></div>
               <div><span>AUDIO</span><strong>5 formats</strong></div>
               <div><span>QUALITY</span><strong>144p–2160p request</strong></div>
             </div>

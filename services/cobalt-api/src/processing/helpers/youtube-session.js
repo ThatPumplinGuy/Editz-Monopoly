@@ -7,8 +7,6 @@ import { Green, Yellow } from "../../misc/console-text.js";
 const defaultAgent = new Agent();
 
 let session;
-let retryTimeout;
-let retryDelay = 5_000;
 
 const validateSession = (sessionResponse) => {
     sessionResponse.visitor_data ??= sessionResponse.contentBinding;
@@ -57,11 +55,6 @@ const loadSession = async () => {
 const wrapLoad = (initial = false) => {
     loadSession()
     .then(() => {
-        if (retryTimeout) {
-            clearTimeout(retryTimeout);
-            retryTimeout = undefined;
-        }
-        retryDelay = 5_000;
         if (initial) {
             console.log(`${Green('[✓]')} poToken & visitor_data loaded successfully!`);
         }
@@ -69,14 +62,6 @@ const wrapLoad = (initial = false) => {
     .catch((e) => {
         console.error(`${Yellow('[!]')} Failed loading poToken & visitor_data at ${new Date().toISOString()}.`);
         console.error('Error:', e);
-        if (!session && !retryTimeout) {
-            retryTimeout = setTimeout(() => {
-                retryTimeout = undefined;
-                wrapLoad();
-            }, retryDelay);
-            retryTimeout.unref?.();
-            retryDelay = Math.min(retryDelay * 2, 60_000);
-        }
     })
 }
 
