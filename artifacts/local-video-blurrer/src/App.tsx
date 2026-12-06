@@ -50,11 +50,13 @@ function App() {
   const operationRef = useRef<PointerOp | null>(null);
   const timeOperationRef = useRef<TimeDrag | null>(null);
   const currentTimeRef = useRef(0);
+  const framePaintedRef = useRef(false);
   const nextId = useRef(1);
   const [videoUrl, setVideoUrl] = useState('');
   const [fileName, setFileName] = useState('');
   const [fileSize, setFileSize] = useState('');
   const [videoReady, setVideoReady] = useState(false);
+  const [frameRendered, setFrameRendered] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -100,6 +102,8 @@ function App() {
     setFileName(file.name);
     setFileSize(file.size < 1024 * 1024 ? `${(file.size / 1024).toFixed(0)} KB` : `${(file.size / 1024 / 1024).toFixed(1)} MB`);
     setVideoReady(false);
+    setFrameRendered(false);
+    framePaintedRef.current = false;
     setDuration(0);
     setCurrentTime(0);
     currentTimeRef.current = 0;
@@ -127,12 +131,20 @@ function App() {
         frame = requestAnimationFrame(render);
         return;
       }
+      if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+        frame = requestAnimationFrame(render);
+        return;
+      }
       if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
       }
       context.clearRect(0, 0, canvas.width, canvas.height);
       context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      if (!framePaintedRef.current) {
+        framePaintedRef.current = true;
+        setFrameRendered(true);
+      }
       if (wholeFrame && currentTimeRef.current >= wholeFrameRange.start && currentTimeRef.current <= wholeFrameRange.end) {
         context.save();
         context.filter = 'blur(18px)';
@@ -266,6 +278,23 @@ function App() {
     const videoDuration = Number.isFinite(video.duration) ? video.duration : 0;
     setDuration(videoDuration);
     setWholeFrameRange({ start: 0, end: videoDuration });
+    updateFitRect();
+  };
+
+  const onVideoFrameReady = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    currentTimeRef.current = video.currentTime;
+    setCurrentTime(video.currentTime);
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext('2d');
+    if (canvas && context && video.videoWidth && video.videoHeight) {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      framePaintedRef.current = true;
+      setFrameRendered(true);
+    }
     setVideoReady(true);
     updateFitRect();
   };
@@ -487,8 +516,8 @@ function App() {
         <div className="editor-grid">
           <section className="stage-card" aria-label="Video preview">
             <div className="stage-head">
-              <div className="stage-title">{videoReady ? 'Preview canvas' : 'Workspace preview'}</div>
-              <div className="stage-meta">{videoReady ? 'Live preview' : 'Waiting for a clip'}</div>
+              <div className="stage-title">{frameRendered ? 'Preview canvas' : videoUrl ? 'Preparing preview' : 'Workspace preview'}</div>
+              <div className="stage-meta">{frameRendered ? 'Live preview' : videoUrl ? 'Loading first frame' : 'Waiting for a clip'}</div>
             </div>
             <div
               className="video-stage"
@@ -501,26 +530,28 @@ function App() {
                 ref={videoRef}
                 src={videoUrl || undefined}
                 muted={muted}
+                preload="auto"
                 playsInline
                 onLoadedMetadata={onVideoMetadata}
+                onLoadedData={onVideoFrameReady}
                 onEnded={() => setPlaying(false)}
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
                 style={{ display: 'none' }}
               />
-              <canvas ref={canvasRef} className="video-canvas" style={{ visibility: videoReady ? 'visible' : 'hidden' }} />
-              {!videoReady && (
+              <canvas ref={canvasRef} className="video-canvas" style={{ visibility: frameRendered ? 'visible' : 'hidden' }} />
+              {!frameRendered && (
                 <div className="empty-stage" style={{ outline: draggingFile ? '2px dashed #63c5ad' : undefined, outlineOffset: '-16px' }}>
                   <div className="empty-content">
                     <div className="upload-icon"><FileVideo2 size={28} strokeWidth={1.4} /></div>
-                    <h2 className="empty-title">{draggingFile ? 'Drop your clip here' : 'Start with a local video.'}</h2>
-                    <p className="empty-desc">{draggingFile ? 'Release to load it into the editor.' : 'Choose a video from your device to process it locally in your browser.'}</p>
-                    <button className="select-video" onClick={() => fileInputRef.current?.click()} data-testid="button-select-video">Select local video</button>
-                    <div className="drop-note">MP4 · MOV · WEBM · Drag a file here</div>
+                    <h2 className="empty-title">{draggingFile ? 'Drop your clip here' : videoUrl ? 'Preparing your preview.' : 'Start with a local video.'}</h2>
+                    <p className="empty-desc">{draggingFile ? 'Release to load it into the editor.' : videoUrl ? 'Loading the opening frame so it appears before playback.' : 'Choose a video from your device to process it locally in your browser.'}</p>
+                    {!videoUrl && <button className="select-video" onClick={() => fileInputRef.current?.click()} data-testid="button-select-video">Select local video</button>}
+                    <div className="drop-note">{videoUrl ? 'LOADING FIRST FRAME' : 'MP4 · MOV · WEBM · Drag a file here'}</div>
                   </div>
                 </div>
               )}
-              {videoReady && (
+              {frameRendered && (
                 <div
                   ref={layerRef}
                   className="region-layer"
@@ -542,7 +573,7 @@ function App() {
                   {wholeFrame && <div style={{ position: 'absolute', inset: 0, border: '1px solid #00f58a', background: '#00f58a14', pointerEvents: 'none' }} />}
                 </div>
               )}
-              {!videoReady && <span className="stage-empty-overlay">LOCAL FILE / BROWSER PROCESSING</span>}
+              {!videoUrl && <span className="stage-empty-overlay">LOCAL FILE / BROWSER PROCESSING</span>}
             </div>
             {videoReady && (
               <div className="file-strip">
