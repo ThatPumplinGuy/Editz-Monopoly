@@ -363,12 +363,13 @@ function App() {
       notify('Video export is not supported in this browser. Try a recent desktop browser.');
       return;
     }
-    const mediaTypes = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const mediaTypes = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
     const mimeType = mediaTypes.find((type) => MediaRecorder.isTypeSupported(type));
     if (!mimeType) {
-      notify('This browser cannot create a supported WebM export.');
+      notify('This browser cannot create a supported video export.');
       return;
     }
+    const isMp4 = mimeType.startsWith('video/mp4');
     const previousTime = video.currentTime;
     const wasPlaying = !video.paused;
     const previousMuted = video.muted;
@@ -425,10 +426,12 @@ function App() {
       const downloadUrl = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = downloadUrl;
-      anchor.download = `${fileName.replace(/\.[^.]+$/, '') || 'blurred-video'}-blurred.webm`;
+      anchor.download = `${fileName.replace(/\.[^.]+$/, '') || 'blurred-video'}-blurred.${isMp4 ? 'mp4' : 'webm'}`;
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 3000);
-      notify('Export ready. Your processed video was saved locally.');
+      notify(isMp4
+        ? 'MP4 export ready. Your processed video was saved locally.'
+        : 'MP4 is not supported here, so the video was exported as WebM.');
     } catch {
       if (recorder?.state === 'recording') recorder.stop();
       notify('Export was interrupted. Check this browser’s recording support and try again.');
@@ -458,7 +461,7 @@ function App() {
     <div className="app-shell" onDragOver={(event) => { event.preventDefault(); setDraggingFile(true); }}>
       <header className="topbar">
         <div className="brand-lockup">
-          <img className="brand-logo" src="/logo.png" alt="" />
+          <img className="brand-logo" src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
           <div>
             <div className="brand-title">Editz' Monopoly</div>
             <div className="brand-sub">Local video editing</div>
@@ -729,7 +732,7 @@ function App() {
                 {isExporting ? <><Aperture size={15} className="animate-spin" /> Rendering {Math.round(exportProgress)}%</> : <><ArrowDownToLine size={15} /> Export blurred video</>}
               </button>
               {isExporting && <div className="export-progress"><span style={{ width: `${exportProgress}%` }} /></div>}
-              <p className="export-note"><CircleHelp size={12} /> Export renders locally as WebM in supported browsers. Audio is included when browser capture allows it.</p>
+              <p className="export-note"><CircleHelp size={12} /> Export saves MP4 when supported, with WebM as a fallback. Audio is included when browser capture allows it.</p>
             </section>
           </aside>
         </div>
